@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Durian Meteor Show 🎉</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      height: 100%;
+      background: #ffebf0;
+      font-family: "Comic Sans MS", cursive, sans-serif;
+      user-select: none;
+    }
+    #canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #ffc1d6, #ffb6c1);
+      z-index: 0;
+    }
+    #author {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      color: #d63384;
+      font-size: 0.9rem;
+      opacity: 0.8;
+      z-index: 10;
+    }
+    #message {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #d63384;
+      font-size: clamp(1.5rem, 6vw, 2.5rem);
+      font-weight: bold;
+      text-align: center;
+      text-shadow: 0 0 10px #ff85a2;
+      max-width: 90vw;
+      z-index: 10;
+      opacity: 0;
+      white-space: pre-wrap;
+      transition: opacity 1s ease;
+    }
+    #toggleMusic {
+      position: fixed;
+      top: 1rem;
+      right: 1rem;
+      background: #ff85a2;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 12px;
+      font-weight: bold;
+      color: #fff;
+      cursor: pointer;
+      z-index: 11;
+      box-shadow: 0 0 10px #ff85a2;
+    }
+    #modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+    #modalContent {
+      background: #fff;
+      padding: 2rem;
+      border-radius: 20px;
+      text-align: center;
+      font-size: 1.2rem;
+      color: #d63384;
+      max-width: 90vw;
+      box-shadow: 0 0 20px #ff85a2;
+    }
+    #modal button {
+      margin-top: 1rem;
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 10px;
+      background: #ff85a2;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="author">Dibuat spesial <strong>untuk kamu</strong></div>
+  <canvas id="canvas"></canvas>
+  <div id="message"></div>
+  <button id="toggleMusic">Play Music</button>
+  <div id="modal">
+    <div id="modalContent">
+      Musik memang indah...<br /><strong>tapi kamu lebih indah 😘</strong><br />
+      Jadi ga usah pakai musik ya~<br />
+      <button onclick="closeModal()">Hehehe Oke!</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const message = document.getElementById("message");
+    const toggleMusicBtn = document.getElementById("toggleMusic");
+    const modal = document.getElementById("modal");
+
+    const durianImg = new Image();
+    durianImg.src = "https://png.pngtree.com/png-vector/20250325/ourlarge/pngtree-durian-fruit-on-transparent-background-png-image_15869518.png";
+    let width, height;
+    let meteors = [];
+    let fireworks = [];
+    let meteorCount = 0;
+    const maxMeteors = 25;
+    let messageShown = false;
+    let namaUser = "Kamu"; // default
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function drawDurian(x, y, size, rotation = 0) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      ctx.drawImage(durianImg, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+
+    class Meteor {
+      constructor() {
+        this.x = Math.random() * width;
+        this.y = -20;
+        this.size = 25 + Math.random() * 15;
+        this.speedY = 1 + Math.random() * 2;
+        this.speedX = (Math.random() - 0.5) * 2;
+        this.rotation = Math.random() * 2 * Math.PI;
+        this.rotationSpeed = (Math.random() - 0.5) * 0.15;
+        this.opacity = 1;
+        this.exploded = false;
+      }
+      update() {
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.rotation += this.rotationSpeed;
+        if (this.y > height - this.size && !this.exploded) {
+          this.explode();
+        }
+      }
+      explode() {
+        this.exploded = true;
+        createFireworks(this.x, height - this.size / 2);
+        meteorCount++;
+        if (meteorCount >= maxMeteors && !messageShown) {
+          showMessage();
+        }
+        this.opacity = 0;
+      }
+      draw() {
+        if (this.opacity <= 0) return;
+        ctx.globalAlpha = this.opacity;
+        drawDurian(this.x, this.y, this.size, this.rotation);
+        ctx.globalAlpha = 1;
+      }
+      isClicked(x, y) {
+        return (
+          !this.exploded &&
+          x >= this.x - this.size / 2 &&
+          x <= this.x + this.size / 2 &&
+          y >= this.y - this.size / 2 &&
+          y <= this.y + this.size / 2
+        );
+      }
+    }
+
+    class FireworkParticle {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.size = 5 + Math.random() * 5;
+        this.speedX = (Math.random() - 0.5) * 6;
+        this.speedY = (Math.random() - 1.5) * 6;
+        this.alpha = 1;
+        this.gravity = 0.07;
+        this.color = `hsl(${Math.random() * 360}, 80%, 70%)`;
+      }
+      update() {
+        this.speedY += this.gravity;
+        this.x += this.speedX;
+        this.y += this.speedY;
+        this.alpha -= 0.025;
+        if (this.alpha < 0) this.alpha = 0;
+      }
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function createFireworks(x, y) {
+      for (let i = 0; i < 20; i++) {
+        fireworks.push(new FireworkParticle(x, y));
+      }
+    }
+
+    function showMessage() {
+      messageShown = true;
+      setTimeout(() => {
+        message.style.opacity = 1;
+        const text = `🎉 Selamat ulang tahun, ${namaUser}!\nSemoga harimu harum seperti durian 🥰`;
+        typeText(message, text, 40);
+      }, 5000); // delay 5 detik
+    }
+
+    function typeText(element, text, speed) {
+      let i = 0;
+      function type() {
+        if (i <= text.length) {
+          element.textContent = text.slice(0, i);
+          i++;
+          setTimeout(type, speed);
+        }
+      }
+      type();
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+
+      if (meteors.length < maxMeteors) {
+        if (Math.random() < 0.1) {
+          meteors.push(new Meteor());
+        }
+      }
+
+      meteors.forEach((meteor, i) => {
+        meteor.update();
+        meteor.draw();
+        if (meteor.exploded && meteor.opacity <= 0) {
+          meteors.splice(i, 1);
+        }
+      });
+
+      fireworks.forEach((fw, i) => {
+        fw.update();
+        fw.draw();
+        if (fw.alpha <= 0) fireworks.splice(i, 1);
+      });
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+
+    toggleMusicBtn.addEventListener("click", () => {
+      modal.style.display = "flex";
+      toggleMusicBtn.disabled = true;
+      toggleMusicBtn.style.opacity = 0.5;
+    });
+
+    function closeModal() {
+      modal.style.display = "none";
+    }
+
+    canvas.addEventListener("click", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      for (let meteor of meteors) {
+        if (meteor.isClicked(x, y)) {
+          meteor.explode();
+          break;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
